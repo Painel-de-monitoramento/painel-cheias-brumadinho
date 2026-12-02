@@ -210,5 +210,7 @@ for (const bt of document.querySelectorAll('.fit')) bt.addEventListener('click',
 for (const b of document.querySelectorAll('.zoom button')) b.addEventListener('click', () => { ZOOM = +b.dataset.z; for (const x of document.querySelectorAll('.zoom button')) x.classList.toggle('on', +x.dataset.z === ZOOM); if (D) render(D); });
 C.json('reguas.json').then(j => { RG = j; if (D) reguas(D); }).catch(() => {});
 C.publicacao().then(p => { PUB = p; if (D) $('tempos').innerHTML = tempos(D); });
+// leitura (somente) do estado exibido, usada pela exportação em PDF (relatorio.js)
+window.Painel = Object.freeze({estado: () => D});
 load(); setInterval(load, 5 * 60 * 1000); setInterval(tique, 60 * 1000);
 })();

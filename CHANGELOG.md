@@ -1,3 +1,13 @@
+# Registro de alterações, revisão 02/12/2026 (exportação do relatório em PDF)
+
+Gatilhos, limites e cálculo não foram alterados.
+
+- **Botão "Exportar PDF" no painel em tempo real (relatorio.js)**: gera no navegador um relatório da situação exibida (nível da sede, indicadores, alertas, chuva por zona, previsão, gráficos da régua, de Belo Vale e das zonas, estações e quadro de níveis), com data e hora dos dados e da geração. Nada é enviado a servidor externo.
+- **Bibliotecas locais com SRI**: jsPDF 2.5.1 e jsPDF-AutoTable 3.8.2 em `vendor/`, com hash de integridade conferido pelo teste de segurança. Licença em `vendor/jspdf-LICENSE.txt`.
+- **CSP inalterada**: os gráficos são exportados em SVG e convertidos localmente para JPEG, sem necessidade de liberar `blob:` em `img-src`.
+- **painel.js**: expõe somente a leitura do estado exibido (`window.Painel.estado()`), usada pela exportação.
+- **Workflow**: `relatorio.js` incluído na lista de arquivos publicados no site.
+
 # Registro de alterações, revisão 27/11/2026 (auditoria de cálculo e segurança)
 
 Gatilhos e limites do estudo não foram alterados. 11 testes novos (39 no total), todos aprovados; 3 dos 4 testes da aba de probabilidade falham no código anterior, confirmando os erros.

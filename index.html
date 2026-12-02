@@ -14,12 +14,15 @@
 <script src="comum.js" defer></script>
 <script src="aovivo.js" defer></script>
 <script src="painel.js" defer></script>
+<script src="vendor/jspdf-2.5.1.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" defer></script>
+<script src="vendor/jspdf.plugin.autotable-3.8.2.min.js" integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3" defer></script>
+<script src="relatorio.js" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap hdr">
  <h1>Monitoramento de cheias do Rio Paraopeba em Brumadinho/MG</h1>
  <nav class="tabs"><a class="on" href="index.html">Painel em tempo real</a><a href="probabilidade.html">Probabilidade de enchente</a><a href="simulador.html">Simulador e tendências</a><a href="estacoes.html">Estações e leituras</a></nav>
- <div class="upd"><span class="dot" id="dot"></span><span id="upd">Carregando dados</span><button id="btnUpd" type="button">Atualizar</button></div>
+ <div class="upd"><span class="dot" id="dot"></span><span id="upd">Carregando dados</span><button id="btnUpd" type="button">Atualizar</button><button id="btnPdf" type="button" title="Baixar relatório em PDF da situação exibida">Exportar PDF</button></div>
  <div class="tempos" id="tempos"></div>
 </div></header>
 
