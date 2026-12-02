@@ -94,7 +94,7 @@ jobs:
         run: |
           python validar.py data.json
           mkdir -p _site/vendor
-          cp index.html probabilidade.html simulador.html estacoes.html estilo.css motor.js aovivo.js painel.js probabilidade.js simulador.js estacoes.js comum.js data.json operacao.json historico.json reguas.json _site/
+          cp index.html probabilidade.html simulador.html estacoes.html estilo.css motor.js aovivo.js painel.js probabilidade.js simulador.js estacoes.js comum.js relatorio.js data.json operacao.json historico.json reguas.json _site/
           cp vendor/* _site/vendor/
           python - <<'EOF'
           import json, os, datetime as dt
