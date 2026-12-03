@@ -1,6 +1,7 @@
 name: Alerta de cheias (Telegram e WhatsApp)
 
-# Acionado a cada 2 horas pelo Relógio da coleta (relogio.yml), nas horas ímpares de Brasília (1h, 3h, 5h, ... 17h, 19h, 21h, 23h).
+# Acionado a cada 2 horas pelo Relógio da coleta (relogio.yml), nas horas pares de Brasília (0h, 2h, ... 20h, 22h),
+# alguns minutos antes da hora; o script espera a hora exata para enviar.
 # O cron nativo do GitHub não dispara com regularidade neste repositório, por isso não é usado aqui.
 on:
   workflow_dispatch:
@@ -29,8 +30,9 @@ jobs:
           node-version: '20'
       - name: Instalar navegador
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.49.1
-          npx playwright install --with-deps chromium
+          # usa o Google Chrome que já vem na máquina do GitHub (rápido); só instala o Chromium se ele faltar
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --no-audit --no-fund playwright@1.49.1
+          if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
       - name: Recuperar inscritos do Telegram
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
