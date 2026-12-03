@@ -51,7 +51,7 @@
   async function probabilidade(doc, d, y, o) {
     const {TS, M, CW, titulo, espaco, rgb, t} = o, P = window.Probabilidade;
     const par = (s, yy) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.6); doc.setTextColor(30); const ls = doc.splitTextToSize(t(s), CW); doc.text(ls, M, yy, {align: 'justify', maxWidth: CW}); return yy + ls.length * 3.7 + 2; };
-    doc.addPage(); y = 18; y = titulo('Probabilidade de enchente nos próximos dias', y) + 3;
+    y = espaco(y, 90); y = titulo('Probabilidade de enchente nos próximos dias', y) + 3;
     if (!P) return par('Cálculo de probabilidade indisponível nesta página. Consulte a aba Probabilidade de enchente.', y);
     let H, E, falhaE = null, R;
     try {
@@ -155,50 +155,55 @@
     y = doc.lastAutoTable.finalY + 2; doc.setFontSize(7.4); doc.setTextColor(90);
     doc.text(t(`Limites na ordem Atenção / Alerta / Alerta máximo / Emergência${d.solo.umido ? `, reduzidos em ${d.ajuste_umido} mm por solo úmido` : ''}.`), M, y + 2.5); doc.setTextColor(30); y += 8;
 
-    // mapa das zonas de contribuição
+    // mapa das zonas de contribuição: mapa à esquerda, legenda e nota à direita, ocupando o espaço livre da página
     const mz = await mapaZonas();
     if (mz) {
-      let mw = CW, mh = CW * mz.ar; if (mh > 118) { mh = 118; mw = mh / mz.ar; }
-      y = espaco(y, mh + 24); y = titulo('Mapa das zonas de contribuição', y) + 1;
-      const mx = M + (CW - mw) / 2; doc.addImage(mz.src, 'JPEG', mx, y, mw, mh, undefined, 'FAST');
-      doc.setDrawColor(190, 198, 204); doc.setLineWidth(0.2); doc.rect(mx, y, mw, mh); y += mh + 4;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.6); doc.setTextColor(30); doc.setDrawColor(17, 17, 17);
-      let lx = M; const item = (desenha, s) => { desenha(lx, y); doc.text(t(s), lx + 4.6, y + 2.6); lx += doc.getTextWidth(t(s)) + 9; };
-      N.forEach((nm, i) => item((x, yy) => { doc.setFillColor(...rgb(HEX[i])); doc.rect(x, yy, 3.4, 3.4, 'F'); }, nm));
-      y += 5.2; lx = M;
-      item((x, yy) => { doc.setFillColor(17, 17, 17); doc.rect(x + 0.3, yy + 0.3, 2.8, 2.8, 'F'); }, 'Sede');
-      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.rect(x + 1, yy - 0.3, 1.4, 4, 'FD'); }, 'Régua (Alberto Flores)');
-      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.lines([[1.7, 1.7], [-1.7, 1.7], [-1.7, -1.7]], x + 1.7, yy, [1, 1], 'FD', true); }, 'Medição de vazão (Belo Vale)');
-      y += 5.2; lx = M;
-      item((x, yy) => { doc.setFillColor(46, 125, 79); doc.setDrawColor(20, 83, 45); doc.circle(x + 1.7, yy + 1.7, 1.4, 'FD'); }, 'Pluviômetro em uso, transmitindo');
-      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.setDrawColor(138, 153, 163); doc.circle(x + 1.7, yy + 1.7, 1.4, 'FD'); }, 'Pluviômetro sem transmissão recente');
-      doc.setDrawColor(17, 17, 17); y += 8.5;
+      const livre = PH - 20 - y - 8; let mh = Math.min(112, livre);
+      if (mh < 58) { doc.addPage(); y = 18; mh = 112; }
+      let mw = mh / mz.ar; const LW = 58; if (mw > CW - LW - 5) { mw = CW - LW - 5; mh = mw * mz.ar; }
+      y = titulo('Mapa das zonas de contribuição', y) + 1;
+      doc.addImage(mz.src, 'JPEG', M, y, mw, mh, undefined, 'FAST');
+      doc.setDrawColor(190, 198, 204); doc.setLineWidth(0.2); doc.rect(M, y, mw, mh);
+      const lx = M + mw + 5, lw = CW - mw - 5; let ly = y + 1;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.2); doc.setTextColor(17, 17, 17); doc.text(t('Nível da zona (chuva de 5 dias)'), lx, ly + 2.6); ly += 6;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(30); doc.setDrawColor(17, 17, 17);
+      const item = (desenha, s) => { desenha(lx, ly); const ls = doc.splitTextToSize(t(s), lw - 6); doc.text(ls, lx + 5.2, ly + 2.6); ly += Math.max(5, ls.length * 3.4 + 1.6); };
+      N.forEach((nm, i) => item((x, yy) => { doc.setFillColor(...rgb(HEX[i])); doc.rect(x, yy, 3.6, 3.6, 'F'); }, nm));
+      ly += 2; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.2); doc.setTextColor(17, 17, 17); doc.text(t('Estações usadas no cálculo'), lx, ly + 2.6); ly += 6;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(30);
+      item((x, yy) => { doc.setFillColor(17, 17, 17); doc.rect(x + 0.3, yy + 0.3, 3, 3, 'F'); }, 'Sede de Brumadinho');
+      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.rect(x + 1.1, yy - 0.3, 1.4, 4.2, 'FD'); }, 'Régua de Alberto Flores (cota)');
+      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.lines([[1.8, 1.8], [-1.8, 1.8], [-1.8, -1.8]], x + 1.8, yy, [1, 1], 'FD', true); }, 'Medição de vazão em Belo Vale');
+      item((x, yy) => { doc.setFillColor(46, 125, 79); doc.setDrawColor(20, 83, 45); doc.circle(x + 1.8, yy + 1.8, 1.5, 'FD'); }, 'Pluviômetro em uso, transmitindo');
+      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.setDrawColor(138, 153, 163); doc.circle(x + 1.8, yy + 1.8, 1.5, 'FD'); }, 'Pluviômetro em uso, sem transmissão recente');
+      doc.setDrawColor(17, 17, 17); ly += 3;
       doc.setFontSize(7.4); doc.setTextColor(90);
-      const nt = doc.splitTextToSize(t('Cor de cada zona conforme o nível indicado pela chuva acumulada em 5 dias. Constam somente as estações usadas no cálculo: a régua de Alberto Flores, a medição de vazão de Belo Vale e os pluviômetros que entram na chuva de cada zona.'), CW);
-      doc.text(nt, M, y, {align: 'justify', maxWidth: CW}); doc.setTextColor(30); y += nt.length * 3.2 + 5;
+      const nt = doc.splitTextToSize(t('Cor de cada zona conforme o nível indicado pela chuva acumulada em 5 dias, com o total em mm, o número de pluviômetros e a parcela medida. Constam somente as estações usadas no cálculo.'), lw);
+      doc.text(nt, lx, ly + 2, {align: 'justify', maxWidth: lw}); doc.setTextColor(30);
+      y += mh + 7;
     }
     y = espaco(y, 30); y = titulo('Previsão pela regra de chuva (chuva observada somada à prevista, 5 dias)', y);
     if (d.previsao && d.previsao.length) doc.autoTable({...TS, startY: y, head: [['Dia', 'Z1 (mm)', 'Z2 (mm)', 'Z3 (mm)', 'Observação', 'Nível']],
       body: d.previsao.map(p => [C.ddm(p.d), f(p.P5.Z1), f(p.P5.Z2), f(p.P5.Z3), p.parcial ? 'previsão parcial' : '-', N[p.nivel]].map(t)),
       columnStyles: {1: {}, 2: {}, 3: {}}, ...pinta(5)});
     else { doc.setFontSize(9); doc.text(t('Previsão indisponível ou desatualizada nesta atualização.'), M, y + 3); }
+    y = (d.previsao && d.previsao.length ? doc.lastAutoTable.finalY : y + 4) + 7;
 
     // gráficos
-    const [gAF, gBV, gZ1, gZ2, gZ3] = await Promise.all([grafico('gAF', 1000, 400), grafico('gBV', 1000, 400), grafico('gZ1', 1000, 340), grafico('gZ2', 1000, 340), grafico('gZ3', 1000, 340)]);
-    doc.addPage(); y = 18;
+    const [gAF, gBV, gZ1, gZ2, gZ3] = await Promise.all([grafico('gAF', 1100, 330), grafico('gBV', 1100, 330), grafico('gZ1', 1100, 290), grafico('gZ2', 1100, 290), grafico('gZ3', 1100, 290)]);
     const img = (src, s, h) => { if (!src) return; y = espaco(y, h + 8); y = titulo(s, y) + 1; doc.addImage(src, 'JPEG', M, y, CW, h, undefined, 'FAST'); y += h + 6; };
-    img(gAF, 'Régua de Alberto Flores (m)', CW * 0.4);
-    img(gBV, 'Vazão em Belo Vale (m³/s)', CW * 0.4);
-    img(gZ1, `Z1 ${Z.Z1?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 0.34);
-    img(gZ2, `Z2 ${Z.Z2?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 0.34);
-    img(gZ3, `Z3 ${Z.Z3?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 0.34);
+    img(gAF, 'Régua de Alberto Flores (m)', CW * 0.3);
+    img(gBV, 'Vazão em Belo Vale (m³/s)', CW * 0.3);
+    img(gZ1, `Z1 ${Z.Z1?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 290 / 1100);
+    img(gZ2, `Z2 ${Z.Z2?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 290 / 1100);
+    img(gZ3, `Z3 ${Z.Z3?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 290 / 1100);
 
     // estações e quadro de níveis
     y = espaco(y, 40); y = titulo('Estações telemétricas', y);
     doc.autoTable({...TS, startY: y, head: [['Estação', 'Código', 'Zona', 'Papel', 'Última leitura', 'Nível (m)', 'Vazão (m³/s)', 'Chuva 24 h (mm)', 'Situação']].map(r => r.map(t)),
       body: (d.estacoes || []).map(e => [e.nome, e.cod, e.zona, e.papel, e.ultimo ? C.dtf(String(e.ultimo).replace(' ', 'T')) : 'sem dado', f(e.nivel, 2), f(e.vazao, 1), f(e.chuva24, 1),
         e.coleta_ok === false ? 'Falha na coleta' : e.ok ? 'Transmitindo' : 'Sem transmissão'].map(t)),
-      styles: {...TS.styles, fontSize: 7.6}, columnStyles: {5: {}, 6: {}, 7: {}}});
+      styles: {...TS.styles, fontSize: 7, cellPadding: 0.9}, headStyles: {...TS.headStyles, fontSize: 7}, columnStyles: {0: {cellWidth: 42, halign: 'left'}, 3: {cellWidth: 24}, 4: {cellWidth: 20}}});
     y = doc.lastAutoTable.finalY + 6;
     y = espaco(y, 40); y = titulo('Quadro de níveis de controle (solo normal)', y);
     doc.autoTable({...TS, startY: y, head: [['Nível', 'Régua Alberto Flores', 'Vazão Belo Vale', 'Chuva 5 dias Z1 / Z2 / Z3', 'Situação esperada']].map(r => r.map(t)),
