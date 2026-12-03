@@ -1,8 +1,8 @@
 name: Alerta por WhatsApp
 
+# Acionado a cada 3 horas pelo Relógio da coleta (relogio.yml), às 0h, 3h, 6h, 9h, 12h, 15h, 18h e 21h (Brasília).
+# O cron nativo do GitHub não dispara com regularidade neste repositório, por isso não é usado aqui.
 on:
-  schedule:
-    - cron: '7 */3 * * *'     # a cada 3 horas (UTC), minuto 7 para fugir do pico do GitHub
   workflow_dispatch:
 
 permissions: {}
@@ -30,5 +30,6 @@ jobs:
         env:
           WA_TOKEN: ${{ secrets.WA_TOKEN }}
           WA_DESTINOS: ${{ secrets.WA_DESTINOS }}
+          WA_TEMPLATE: ${{ vars.WA_TEMPLATE }}
           WA_PHONE_ID: '1542887388903604'   # +55 31 99844-0231 (Alerta Cheias Brumadinho)
         run: node alerta/enviar_whatsapp.js
