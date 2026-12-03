@@ -32,7 +32,11 @@ jobs:
         run: |
           # usa o Google Chrome que já vem na máquina do GitHub (rápido); só instala o Chromium se ele faltar
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --no-audit --no-fund playwright@1.49.1
-          if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+          if node -e "require('playwright').chromium.launch({channel:'chrome'}).then(b=>b.close()).catch(()=>process.exit(1))"; then
+            echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Chrome da máquina indisponível; instalando o Chromium"; npx playwright install --with-deps chromium
+          fi
       - name: Recuperar inscritos do Telegram
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
