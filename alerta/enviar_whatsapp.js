@@ -84,7 +84,9 @@ async function api(caminho, corpo, json = true) {
     const tg = async (m, corpo) => { const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${m}`, {method: 'POST', body: corpo}); const t = await r.json().catch(() => ({})); if (!t.ok) { const e = new Error(`${r.status} ${t.description || ''}`); e.code = t.error_code; throw e; } return t.result; };
     const inscritos = new Set(ler().map(String)), antes = inscritos.size;
     try {   // quem tocou em "Iniciar" (ou mandou qualquer mensagem) nas últimas 24 h
+      const eu = await tg('getMe', new URLSearchParams());
       const up = await tg('getUpdates', new URLSearchParams({allowed_updates: '["message"]', limit: '100'}));
+      console.log(`Telegram: robô @${eu.username}, ${up.length} mensagem(ns) nova(s)`);
       for (const u of up) if (u.message && u.message.chat && u.message.chat.type === 'private') inscritos.add(String(u.message.chat.id));
       if (up.length) await tg('getUpdates', new URLSearchParams({offset: String(up[up.length - 1].update_id + 1), limit: '1'}));
     } catch (e) { console.log(`::warning::Telegram: não foi possível ler novos inscritos: ${e.message}`); }
