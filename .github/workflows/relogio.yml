@@ -26,13 +26,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # aciona o alerta, salvo se nos últimos 90 min já houve envio bem-sucedido ou há um em andamento;
-          # um envio que falhou não conta, e a hora ímpar seguinte do ciclo (a cada 15 min) tenta de novo
+          # aciona o alerta do horário ímpar cujo início (época) é $1, salvo se já houve envio bem-sucedido
+          # ou há um em andamento para esse mesmo horário (criado a partir de 15 min antes dele);
+          # um envio que falhou não conta, e o ciclo seguinte (15 min) tenta de novo dentro da mesma hora
           alerta() {
             ult=$(gh run list --repo "$REPO" --workflow alerta-whatsapp.yml --limit 10 --json createdAt,status,conclusion \
                   --jq '[.[] | select(.conclusion == "success" or .status != "completed")][0].createdAt // ""' 2>/dev/null || echo erro)
-            if [ "$ult" != "erro" ] && { [ -z "$ult" ] || [ $(( $(date +%s) - $(date -d "$ult" +%s) )) -gt 5400 ]; }; then
-              gh workflow run alerta-whatsapp.yml --repo "$REPO" --ref main -f horario="$1" && echo "alerta WhatsApp acionado às $(TZ=America/Sao_Paulo date '+%d/%m %H:%M:%S') (boletim ${1:-sem horário fixo})"
+            if [ "$ult" != "erro" ] && { [ -z "$ult" ] || [ "$(date -d "$ult" +%s)" -lt $(( $1 - 900 )) ]; }; then
+              gh workflow run alerta-whatsapp.yml --repo "$REPO" --ref main -f horario="$2" && echo "alerta acionado às $(TZ=America/Sao_Paulo date '+%d/%m %H:%M:%S') (boletim ${2:-sem horário fixo})"
             fi
           }
           fim=$(( $(date +%s) + 340 * 60 ))
@@ -48,11 +49,12 @@ jobs:
             hn=$(( (10#$(TZ=America/Sao_Paulo date +%H) + 1) % 24 ))
             falta=$(( 3600 - mh )); [ $((hn % 2)) -eq 1 ] || falta=$(( falta + 3600 ))
             if [ $(( falta - 110 )) -le 930 ]; then
-              alvo=$(TZ=America/Sao_Paulo date -d "@$(( $(date +%s) + falta ))" '+%d/%m, %H:%M')
+              hora=$(( $(date +%s) + falta ))
+              alvo=$(TZ=America/Sao_Paulo date -d "@$hora" '+%d/%m, %H:%M')
               [ $(( falta - 110 )) -gt 0 ] && sleep $(( falta - 110 ))
-              alerta "$alvo"
+              alerta "$hora" "$alvo"
             elif [ $(( 10#$(TZ=America/Sao_Paulo date +%H) % 2 )) -eq 1 ]; then
-              alerta ""   # recuperação: hora ímpar sem envio bem-sucedido (falha anterior ou relógio reiniciando na virada da hora)
+              alerta $(( $(date +%s) - mh )) ""   # recuperação: hora ímpar sem envio bem-sucedido (falha ou relógio reiniciando na virada)
             fi
             sleep 900
           done
