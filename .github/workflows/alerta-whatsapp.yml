@@ -1,4 +1,4 @@
-name: Alerta por WhatsApp
+name: Alerta de cheias (Telegram e WhatsApp)
 
 # Acionado a cada 2 horas pelo Relógio da coleta (relogio.yml), nas horas ímpares de Brasília (1h, 3h, 5h, ... 17h, 19h, 21h, 23h).
 # O cron nativo do GitHub não dispara com regularidade neste repositório, por isso não é usado aqui.
@@ -37,5 +37,7 @@ jobs:
           WA_DESTINOS: ${{ secrets.WA_DESTINOS }}
           WA_TEMPLATE: ${{ vars.WA_TEMPLATE }}
           HORARIO: ${{ inputs.horario }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_DESTINO: ${{ vars.TG_DESTINO }}
           WA_PHONE_ID: '1542887388903604'   # +55 31 99844-0231 (Alerta Cheias Brumadinho)
         run: node alerta/enviar_whatsapp.js
