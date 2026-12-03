@@ -9,6 +9,7 @@ Gatilhos, limites e cálculo não foram alterados.
 - **Workflow**: `relatorio.js` incluído na lista de arquivos publicados no site.
 - **Layout do PDF**: faixa do título e cabeçalhos das tabelas em cinza claro com texto preto; conteúdo das tabelas centralizado e parágrafos justificados.
 - **Probabilidade no PDF**: seção final com a probabilidade de enchente em 5 e 10 dias, pelo mesmo cálculo da aba Probabilidade de enchente (`probabilidade.js` passa a expor `window.Probabilidade` e só desenha a própria aba quando está nela). A CSP do painel inclui `ensemble-api.open-meteo.com`, já usada pela aba de probabilidade.
+- **Mapa no PDF**: o relatório inclui o mapa das zonas de contribuição do painel (mesmo desenho, com a cor de cada zona pelo nível da chuva de 5 dias e as estações usadas), com legenda, logo após a tabela de chuva por zona.
 
 # Registro de alterações, revisão 27/11/2026 (auditoria de cálculo e segurança)
 
