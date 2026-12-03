@@ -1,6 +1,7 @@
 // Alerta de cheias: abre o painel publicado, monta o resumo da situação, gera o PDF do relatório e envia
-// pelo Telegram (canal TG_DESTINO, gratuito) e, como reforço, pela API em Nuvem do WhatsApp (WA_DESTINOS).
-// Telegram: TG_TOKEN (segredo, chave do robô) e TG_DESTINO (variável, @canal ou id; vários separados por vírgula).
+// pelo Telegram (gratuito) e, como reforço, pela API em Nuvem do WhatsApp (WA_DESTINOS).
+// Telegram: TG_TOKEN (segredo, chave do robô); quem toca em Iniciar no robô passa a receber. TG_DESTINO (variável,
+// opcional): canais (@canal) ou ids fixos, separados por vírgula.
 // Variáveis: WA_TOKEN (segredo), WA_PHONE_ID, WA_DESTINOS (segredo, números com DDI separados por vírgula), SITE,
 // WA_TEMPLATE (opcional: modelo aprovado na Meta, permite envio fora da janela de 24 h) e WA_LANG (padrão pt_BR).
 const {chromium} = require('playwright');
@@ -71,21 +72,41 @@ async function api(caminho, corpo, json = true) {
   if (process.env.DRY) return;
   let ok = 0, tentativas = 0, tgOk = 0;
 
-  // Telegram (gratuito): uma mensagem com o PDF e o resumo na legenda, publicada no canal TG_DESTINO
-  if (TG_TOKEN && TG_DESTINO) {
-    for (const chat of TG_DESTINO.split(',').map(x => x.trim()).filter(Boolean)) {
-      tentativas++;
+  // Telegram (gratuito): cada pessoa toca em "Iniciar" no robô uma única vez e passa a receber sempre.
+  // Os inscritos ficam em tg/inscritos.bin (cache do GitHub Actions, cifrado com a chave do robô);
+  // TG_DESTINO (opcional) acrescenta canais ou ids fixos. Os ids nunca aparecem no log público.
+  let tgDest = 0;
+  if (TG_TOKEN) {
+    const crypto = require('crypto'), K = crypto.createHash('sha256').update('inscritos:' + TG_TOKEN).digest();
+    const ARQ = 'tg/inscritos.bin';
+    const ler = () => { try { const x = fs.readFileSync(ARQ), d = crypto.createDecipheriv('aes-256-gcm', K, x.subarray(0, 12)); d.setAuthTag(x.subarray(12, 28)); return JSON.parse(Buffer.concat([d.update(x.subarray(28)), d.final()]).toString()); } catch (e) { return []; } };
+    const gravar = l => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', K, iv), y = Buffer.concat([c.update(JSON.stringify(l)), c.final()]); fs.mkdirSync('tg', {recursive: true}); fs.writeFileSync(ARQ, Buffer.concat([iv, c.getAuthTag(), y])); };
+    const tg = async (m, corpo) => { const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${m}`, {method: 'POST', body: corpo}); const t = await r.json().catch(() => ({})); if (!t.ok) { const e = new Error(`${r.status} ${t.description || ''}`); e.code = t.error_code; throw e; } return t.result; };
+    const inscritos = new Set(ler().map(String)), antes = inscritos.size;
+    try {   // quem tocou em "Iniciar" (ou mandou qualquer mensagem) nas últimas 24 h
+      const up = await tg('getUpdates', new URLSearchParams({allowed_updates: '["message"]', limit: '100'}));
+      for (const u of up) if (u.message && u.message.chat && u.message.chat.type === 'private') inscritos.add(String(u.message.chat.id));
+      if (up.length) await tg('getUpdates', new URLSearchParams({offset: String(up[up.length - 1].update_id + 1), limit: '1'}));
+    } catch (e) { console.log(`::warning::Telegram: não foi possível ler novos inscritos: ${e.message}`); }
+    console.log(`Telegram: ${inscritos.size} inscrito(s)${inscritos.size > antes ? `, ${inscritos.size - antes} novo(s)` : ''}`);
+    const fixos = (TG_DESTINO || '').split(',').map(x => x.trim()).filter(Boolean);
+    const html = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+    let i = 0;
+    for (const chat of [...fixos, ...inscritos]) {
+      const rot = fixos.includes(chat) ? chat : `inscrito ${++i}`;
+      tentativas++; tgDest++;
       try {
-        const html = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
         const fd = new FormData();
         fd.append('chat_id', chat); fd.append('caption', html); fd.append('parse_mode', 'HTML');
         fd.append('document', new Blob([fs.readFileSync(arq)], {type: 'application/pdf'}), nome);
-        const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendDocument`, {method: 'POST', body: fd});
-        const t = await r.json().catch(() => ({}));
-        if (!t.ok) throw new Error(`${r.status} ${t.description || ''}`);
-        ok++; tgOk++; console.log(`Telegram: publicado em ${chat}`);
-      } catch (e) { console.log(`::warning::Falha no Telegram (${chat}): ${e.message}`); }
+        await tg('sendDocument', fd);
+        ok++; tgOk++; console.log(`Telegram: enviado para ${rot}`);
+      } catch (e) {
+        console.log(`::warning::Telegram: falha para ${rot}: ${e.message}`);
+        if (e.code === 403 && !fixos.includes(chat)) { inscritos.delete(chat); console.log(`Telegram: ${rot} bloqueou o robô e foi retirado da lista`); }
+      }
     }
+    gravar([...inscritos]);
   }
 
   // WhatsApp (reforço): só entrega para quem falou com o robô nas últimas 24 h, salvo com modelo aprovado
@@ -123,8 +144,8 @@ async function api(caminho, corpo, json = true) {
     }
   }
 
-  if (!tentativas) throw new Error('Nenhum canal configurado (TG_TOKEN/TG_DESTINO ou WA_TOKEN/WA_DESTINOS)');
-  // falha só se o Telegram (canal principal) falhou, ou se nenhum envio deu certo
-  const tgFalhou = TG_TOKEN && TG_DESTINO && !tgOk;
+  if (!tentativas) { console.log('::warning::Nenhum destino ainda: ninguém tocou em Iniciar no robô do Telegram e o WhatsApp não está configurado'); return; }
+  // falha (e o relógio tenta de novo) se o Telegram, canal principal, tinha destinos e nenhum envio deu certo
+  const tgFalhou = tgDest > 0 && !tgOk;
   if (!ok || tgFalhou) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });
