@@ -190,21 +190,15 @@
     y = (d.previsao && d.previsao.length ? doc.lastAutoTable.finalY : y + 4) + 7;
 
     // gráficos
-    const [gAF, gBV, gZ1, gZ2, gZ3] = await Promise.all([grafico('gAF', 1100, 330), grafico('gBV', 1100, 330), grafico('gZ1', 1100, 290), grafico('gZ2', 1100, 290), grafico('gZ3', 1100, 290)]);
-    const img = (src, s, h) => { if (!src) return; y = espaco(y, h + 8); y = titulo(s, y) + 1; doc.addImage(src, 'JPEG', M, y, CW, h, undefined, 'FAST'); y += h + 6; };
-    img(gAF, 'Régua de Alberto Flores (m)', CW * 0.3);
-    img(gBV, 'Vazão em Belo Vale (m³/s)', CW * 0.3);
-    img(gZ1, `Z1 ${Z.Z1?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 290 / 1100);
-    img(gZ2, `Z2 ${Z.Z2?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 290 / 1100);
-    img(gZ3, `Z3 ${Z.Z3?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 290 / 1100);
+    const [gAF, gBV, gZ1, gZ2, gZ3] = await Promise.all([grafico('gAF', 1100, 270), grafico('gBV', 1100, 270), grafico('gZ1', 1100, 230), grafico('gZ2', 1100, 230), grafico('gZ3', 1100, 230)]);
+    const img = (src, s, h) => { if (!src) return; y = espaco(y, h + 8); y = titulo(s, y) + 1; doc.addImage(src, 'JPEG', M, y, CW, h, undefined, 'FAST'); y += h + 4; };
+    img(gAF, 'Régua de Alberto Flores (m)', CW * 270 / 1100);
+    img(gBV, 'Vazão em Belo Vale (m³/s)', CW * 270 / 1100);
+    img(gZ1, `Z1 ${Z.Z1?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 230 / 1100);
+    img(gZ2, `Z2 ${Z.Z2?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 230 / 1100);
+    img(gZ3, `Z3 ${Z.Z3?.nome || ''}: chuva diária e chuva de 5 dias (mm)`, CW * 230 / 1100);
 
-    // estações e quadro de níveis
-    y = espaco(y, 40); y = titulo('Estações telemétricas', y);
-    doc.autoTable({...TS, startY: y, head: [['Estação', 'Código', 'Zona', 'Papel', 'Última leitura', 'Nível (m)', 'Vazão (m³/s)', 'Chuva 24 h (mm)', 'Situação']].map(r => r.map(t)),
-      body: (d.estacoes || []).map(e => [e.nome, e.cod, e.zona, e.papel, e.ultimo ? C.dtf(String(e.ultimo).replace(' ', 'T')) : 'sem dado', f(e.nivel, 2), f(e.vazao, 1), f(e.chuva24, 1),
-        e.coleta_ok === false ? 'Falha na coleta' : e.ok ? 'Transmitindo' : 'Sem transmissão'].map(t)),
-      styles: {...TS.styles, fontSize: 7, cellPadding: 0.9}, headStyles: {...TS.headStyles, fontSize: 7}, columnStyles: {0: {cellWidth: 42, halign: 'left'}, 3: {cellWidth: 24}, 4: {cellWidth: 20}}});
-    y = doc.lastAutoTable.finalY + 6;
+    // quadro de níveis (a tabela de estações telemétricas fica só no painel)
     y = espaco(y, 40); y = titulo('Quadro de níveis de controle (solo normal)', y);
     doc.autoTable({...TS, startY: y, head: [['Nível', 'Régua Alberto Flores', 'Vazão Belo Vale', 'Chuva 5 dias Z1 / Z2 / Z3', 'Situação esperada']].map(r => r.map(t)),
       body: [1, 2, 3, 4].map(i => [N[i], `${f(L.AF[i - 1], 1)} m`, `${f(L.BV[i - 1])} m³/s`, `${L.Z1[i - 1]} / ${L.Z2[i - 1]} / ${L.Z3[i - 1]} mm`, SIT[i]].map(t)), ...pinta(0)});
