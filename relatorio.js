@@ -51,7 +51,7 @@
   async function probabilidade(doc, d, y, o) {
     const {TS, M, CW, titulo, espaco, rgb, t} = o, P = window.Probabilidade;
     const par = (s, yy) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.6); doc.setTextColor(30); const ls = doc.splitTextToSize(t(s), CW); doc.text(ls, M, yy, {align: 'justify', maxWidth: CW}); return yy + ls.length * 3.7 + 2; };
-    y = espaco(y, 90); y = titulo('Probabilidade de enchente nos próximos dias', y) + 3;
+    y = espaco(y, 45); y = titulo('Probabilidade de enchente nos próximos dias', y) + 3;
     if (!P) return par('Cálculo de probabilidade indisponível nesta página. Consulte a aba Probabilidade de enchente.', y);
     let H, E, falhaE = null, R;
     try {
@@ -140,11 +140,15 @@
         i.nivel == null ? 'Sem dado' : N[i.nivel] + (i.estado && i.estado !== 'ok' ? ` (${ESTADO[i.estado] || i.estado})` : '')].map(t)),
       columnStyles: {3: {cellWidth: 38}}, ...pinta(3)});
     y = doc.lastAutoTable.finalY + 6;
-    y = espaco(y, 25); y = titulo('Painel de alertas', y);
     const TIPO = {nivel: 'Nível', previsao: 'Previsão', dado: 'Dados', cenario: 'Cenário'};
-    doc.autoTable({...TS, startY: y, head: [['Tipo', 'Descrição']],
-      body: (d.alertas.length ? d.alertas.map(a => [TIPO[a.tipo] || a.tipo, a.texto]) : [['-', 'Nenhum alerta ativo. Todos os indicadores estão abaixo do limite de Atenção.']]).map(r => r.map(t)), columnStyles: {0: {cellWidth: 24}}});
-    y = doc.lastAutoTable.finalY + 6;
+    if (d.alertas.length) {
+      y = espaco(y, 25); y = titulo('Painel de alertas', y);
+      doc.autoTable({...TS, startY: y, head: [['Tipo', 'Descrição']], body: d.alertas.map(a => [TIPO[a.tipo] || a.tipo, a.texto]).map(r => r.map(t)), columnStyles: {0: {cellWidth: 24}}});
+      y = doc.lastAutoTable.finalY + 6;
+    } else {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(17, 17, 17); doc.text(t('Painel de alertas:'), M, y + 1); const wl = doc.getTextWidth(t('Painel de alertas:')) + 1.6;
+      doc.setFont('helvetica', 'normal'); doc.text(t('nenhum alerta ativo. Todos os indicadores estão abaixo do limite de Atenção.'), M + wl, y + 1); y += 8;
+    }
     y = espaco(y, 35); y = titulo('Chuva acumulada por zona (mm)', y);
     const Z = d.zonas;
     doc.autoTable({...TS, startY: y, head: [['Zona', 'Fonte', '24 h', '72 h', '5 dias', '30 dias', 'Prev. 72 h', 'Medida em 5 dias', 'Limites 5 dias', 'Nível']],
@@ -159,27 +163,28 @@
     const mz = await mapaZonas();
     if (mz) {
       const livre = PH - 20 - y - 8; let mh = Math.min(112, livre);
-      if (mh < 58) { doc.addPage(); y = 18; mh = 112; }
+      if (mh < 52) { doc.addPage(); y = 18; mh = 112; }
       let mw = mh / mz.ar; const LW = 58; if (mw > CW - LW - 5) { mw = CW - LW - 5; mh = mw * mz.ar; }
       y = titulo('Mapa das zonas de contribuição', y) + 1;
       doc.addImage(mz.src, 'JPEG', M, y, mw, mh, undefined, 'FAST');
       doc.setDrawColor(190, 198, 204); doc.setLineWidth(0.2); doc.rect(M, y, mw, mh);
       const lx = M + mw + 5, lw = CW - mw - 5; let ly = y + 1;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.2); doc.setTextColor(17, 17, 17); doc.text(t('Nível da zona (chuva de 5 dias)'), lx, ly + 2.6); ly += 6;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(30); doc.setDrawColor(17, 17, 17);
-      const item = (desenha, s) => { desenha(lx, ly); const ls = doc.splitTextToSize(t(s), lw - 6); doc.text(ls, lx + 5.2, ly + 2.6); ly += Math.max(5, ls.length * 3.4 + 1.6); };
+      const cp = mh < 80, fs = cp ? 7.2 : 7.8, pas = cp ? 4.1 : 5;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(cp ? 7.6 : 8.2); doc.setTextColor(17, 17, 17); doc.text(t('Nível da zona (chuva de 5 dias)'), lx, ly + 2.6); ly += cp ? 4.8 : 6;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(30); doc.setDrawColor(17, 17, 17);
+      const item = (desenha, s) => { desenha(lx, ly); const ls = doc.splitTextToSize(t(s), lw - 6); doc.text(ls, lx + 5.2, ly + 2.6); ly += Math.max(pas, ls.length * fs * 0.42 + 1.2); };
       N.forEach((nm, i) => item((x, yy) => { doc.setFillColor(...rgb(HEX[i])); doc.rect(x, yy, 3.6, 3.6, 'F'); }, nm));
-      ly += 2; doc.setFont('helvetica', 'bold'); doc.setFontSize(8.2); doc.setTextColor(17, 17, 17); doc.text(t('Estações usadas no cálculo'), lx, ly + 2.6); ly += 6;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(30);
+      ly += cp ? 1 : 2; doc.setFont('helvetica', 'bold'); doc.setFontSize(cp ? 7.6 : 8.2); doc.setTextColor(17, 17, 17); doc.text(t('Estações usadas no cálculo'), lx, ly + 2.6); ly += cp ? 4.8 : 6;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(30);
       item((x, yy) => { doc.setFillColor(17, 17, 17); doc.rect(x + 0.3, yy + 0.3, 3, 3, 'F'); }, 'Sede de Brumadinho');
       item((x, yy) => { doc.setFillColor(255, 255, 255); doc.rect(x + 1.1, yy - 0.3, 1.4, 4.2, 'FD'); }, 'Régua de Alberto Flores (cota)');
       item((x, yy) => { doc.setFillColor(255, 255, 255); doc.lines([[1.8, 1.8], [-1.8, 1.8], [-1.8, -1.8]], x + 1.8, yy, [1, 1], 'FD', true); }, 'Medição de vazão em Belo Vale');
       item((x, yy) => { doc.setFillColor(46, 125, 79); doc.setDrawColor(20, 83, 45); doc.circle(x + 1.8, yy + 1.8, 1.5, 'FD'); }, 'Pluviômetro em uso, transmitindo');
       item((x, yy) => { doc.setFillColor(255, 255, 255); doc.setDrawColor(138, 153, 163); doc.circle(x + 1.8, yy + 1.8, 1.5, 'FD'); }, 'Pluviômetro em uso, sem transmissão recente');
       doc.setDrawColor(17, 17, 17); ly += 3;
-      doc.setFontSize(7.4); doc.setTextColor(90);
-      const nt = doc.splitTextToSize(t('Cor de cada zona conforme o nível indicado pela chuva acumulada em 5 dias, com o total em mm, o número de pluviômetros e a parcela medida. Constam somente as estações usadas no cálculo.'), lw);
-      doc.text(nt, lx, ly + 2, {align: 'justify', maxWidth: lw}); doc.setTextColor(30);
+      doc.setFontSize(cp ? 6.8 : 7.4); doc.setTextColor(90);
+      const nt = doc.splitTextToSize(t('Cor de cada zona conforme o nível indicado pela chuva acumulada em 5 dias, com o total em mm, o número de pluviômetros e a parcela medida.'), lw);
+      if (ly + 2 + nt.length * 3 <= y + mh + 1) doc.text(nt, lx, ly + 2, {align: 'justify', maxWidth: lw}); doc.setTextColor(30);
       y += mh + 7;
     }
     y = espaco(y, 30); y = titulo('Previsão pela regra de chuva (chuva observada somada à prevista, 5 dias)', y);
@@ -204,7 +209,7 @@
       body: [1, 2, 3, 4].map(i => [N[i], `${f(L.AF[i - 1], 1)} m`, `${f(L.BV[i - 1])} m³/s`, `${L.Z1[i - 1]} / ${L.Z2[i - 1]} / ${L.Z3[i - 1]} mm`, SIT[i]].map(t)), ...pinta(0)});
     y = doc.lastAutoTable.finalY + 6;
     y = await probabilidade(doc, d, y, {TS, M, CW, PH, titulo, espaco, rgb, t, f});
-    y = espaco(y, 30); y = titulo('Fontes e limitações', y); doc.setFontSize(8.4); doc.setTextColor(30);
+    y = espaco(y, 22); y = titulo('Fontes e limitações', y); doc.setFontSize(8); doc.setTextColor(30);
     const ps = doc.splitTextToSize(t(FONTES + ' ' + NOTA), CW); doc.text(ps, M, y + 2, {align: 'justify', maxWidth: CW});
 
     const tp = doc.getNumberOfPages();
