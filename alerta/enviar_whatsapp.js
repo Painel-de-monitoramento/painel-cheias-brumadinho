@@ -43,6 +43,7 @@ async function api(caminho, corpo, json = true) {
       prev: (D.previsao || []).slice(-1).map(x => `${N[x.nivel]} até ${x.d.slice(8, 10)}/${x.d.slice(5, 7)}`)[0] || '', prob,
       quando: new Date().toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})};
   });
+  if (process.env.HORARIO) r.quando = process.env.HORARIO;   // boletim das horas cheias
   const ic = r.nivelN == null ? '❔' : r.nivelN === 0 ? '✅' : r.nivelN === 1 ? '⚠️' : '❗';
   const linhas = [
     `*Cheias do Paraopeba em Brumadinho*`,
