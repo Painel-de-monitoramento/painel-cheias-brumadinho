@@ -20,7 +20,7 @@ async function api(caminho, corpo, json = true) {
 (async () => {
   const destinos = (WA_DESTINOS || '').split(',').map(s => s.replace(/\D/g, '')).filter(Boolean);
   const px = process.env.HTTPS_PROXY || process.env.https_proxy;
-  const b = await chromium.launch(px ? {proxy: {server: px}, args: ['--ignore-certificate-errors']} : {});
+  const b = await chromium.launch({...(process.env.PW_CHANNEL ? {channel: process.env.PW_CHANNEL} : {}), ...(px ? {proxy: {server: px}, args: ['--ignore-certificate-errors']} : {})});
   const ctx = await b.newContext({acceptDownloads: true, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', viewport: {width: 1400, height: 900}});
   const p = await ctx.newPage();
   await p.goto(SITE, {waitUntil: 'networkidle', timeout: 120000});
@@ -70,6 +70,13 @@ async function api(caminho, corpo, json = true) {
   await d.saveAs(arq); await b.close();
   console.log('PDF', nome, fs.statSync(arq).size, 'bytes');
   if (process.env.DRY) return;
+  // o relógio aciona o envio alguns minutos antes da hora cheia; aqui espera a hora exata do boletim
+  const mh = /^(\d{2})\/(\d{2}), (\d{2}):(\d{2})$/.exec(process.env.HORARIO || '');
+  if (mh) {
+    const agora = new Date(), alvo = Date.UTC(agora.getUTCFullYear(), +mh[2] - 1, +mh[1], +mh[3] + 3, +mh[4]);
+    const espera = alvo - Date.now();
+    if (espera > 0 && espera < 20 * 60 * 1000) { console.log(`Aguardando ${Math.round(espera / 1000)} s até ${process.env.HORARIO}`); await new Promise(r => setTimeout(r, espera)); }
+  }
   let ok = 0, tentativas = 0, tgOk = 0;
 
   // Telegram (gratuito): cada pessoa toca em "Iniciar" no robô uma única vez e passa a receber sempre.
