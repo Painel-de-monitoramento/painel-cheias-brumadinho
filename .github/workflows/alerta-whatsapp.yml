@@ -4,6 +4,11 @@ name: Alerta por WhatsApp
 # O cron nativo do GitHub não dispara com regularidade neste repositório, por isso não é usado aqui.
 on:
   workflow_dispatch:
+    inputs:
+      horario:
+        description: 'Horário do boletim (dd/mm, HH:MM); vazio usa a hora do envio'
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -31,5 +36,6 @@ jobs:
           WA_TOKEN: ${{ secrets.WA_TOKEN }}
           WA_DESTINOS: ${{ secrets.WA_DESTINOS }}
           WA_TEMPLATE: ${{ vars.WA_TEMPLATE }}
+          HORARIO: ${{ inputs.horario }}
           WA_PHONE_ID: '1542887388903604'   # +55 31 99844-0231 (Alerta Cheias Brumadinho)
         run: node alerta/enviar_whatsapp.js
