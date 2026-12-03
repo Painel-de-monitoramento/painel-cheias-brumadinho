@@ -7,6 +7,8 @@ Gatilhos, limites e cálculo não foram alterados.
 - **CSP inalterada**: os gráficos são exportados em SVG e convertidos localmente para JPEG, sem necessidade de liberar `blob:` em `img-src`.
 - **painel.js**: expõe somente a leitura do estado exibido (`window.Painel.estado()`), usada pela exportação.
 - **Workflow**: `relatorio.js` incluído na lista de arquivos publicados no site.
+- **Layout do PDF**: faixa do título e cabeçalhos das tabelas em cinza claro com texto preto; conteúdo das tabelas centralizado e parágrafos justificados.
+- **Probabilidade no PDF**: seção final com a probabilidade de enchente em 5 e 10 dias, pelo mesmo cálculo da aba Probabilidade de enchente (`probabilidade.js` passa a expor `window.Probabilidade` e só desenha a própria aba quando está nela). A CSP do painel inclui `ensemble-api.open-meteo.com`, já usada pela aba de probabilidade.
 
 # Registro de alterações, revisão 27/11/2026 (auditoria de cálculo e segurança)
 
