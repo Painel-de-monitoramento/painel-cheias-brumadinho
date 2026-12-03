@@ -33,11 +33,11 @@ jobs:
             else
               echo "::warning::falha ao acionar a coleta; nova tentativa no próximo ciclo"
             fi
-            # alerta por WhatsApp a cada 3 horas (Brasília); não repete se já houve envio nas últimas 2 h 30 min
+            # alerta por WhatsApp a cada 2 horas, nas horas ímpares de Brasília (1h, 3h, ... 23h); não repete se já houve envio nos últimos 90 min
             h=$((10#$(TZ=America/Sao_Paulo date +%H)))
-            if [ $((h % 3)) -eq 0 ]; then
+            if [ $((h % 2)) -eq 1 ]; then
               ult=$(gh run list --repo "$REPO" --workflow alerta-whatsapp.yml --limit 1 --json createdAt --jq '.[0].createdAt // ""' 2>/dev/null || echo erro)
-              if [ "$ult" != "erro" ] && { [ -z "$ult" ] || [ $(( $(date +%s) - $(date -d "$ult" +%s) )) -gt 9000 ]; }; then
+              if [ "$ult" != "erro" ] && { [ -z "$ult" ] || [ $(( $(date +%s) - $(date -d "$ult" +%s) )) -gt 5400 ]; }; then
                 gh workflow run alerta-whatsapp.yml --repo "$REPO" --ref main && echo "alerta WhatsApp acionado às $(TZ=America/Sao_Paulo date '+%d/%m %H:%M')"
               fi
             fi
