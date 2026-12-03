@@ -151,6 +151,9 @@ const pctF = (p, fo) => fo && (p == null || p < 0.01) ? 'baixa (chuva prevista a
 const pccF = (p, fo) => fo && (p == null || p < 0.01) ? FORA : pcc(p);
 const classeF = (p, fo) => fo && (p == null || p < 0.01) ? [0, 'Abaixo do histórico', '#2e9e5b'] : classe(p ?? 0);
 const dm = d => `${d.slice(8)}/${d.slice(5, 7)}`;
+// cálculo disponível para outras páginas (exportação em PDF do painel); a apresentação abaixo só roda nesta aba
+window.Probabilidade = Object.freeze({calcular, conjunto, deterministico, PMIN, N, SIT, CLS, classe, classeF, pct, pcc, pctF, pccF, dm});
+if (!document.getElementById('tbP')) return;
 let D = null, H = null, E = null, falhaE = null, busy = false;
 
 function render() {
