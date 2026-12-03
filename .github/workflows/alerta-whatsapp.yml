@@ -1,6 +1,6 @@
 name: Alerta por WhatsApp
 
-# Acionado a cada 3 horas pelo Relógio da coleta (relogio.yml), às 0h, 3h, 6h, 9h, 12h, 15h, 18h e 21h (Brasília).
+# Acionado a cada 2 horas pelo Relógio da coleta (relogio.yml), nas horas ímpares de Brasília (1h, 3h, 5h, ... 17h, 19h, 21h, 23h).
 # O cron nativo do GitHub não dispara com regularidade neste repositório, por isso não é usado aqui.
 on:
   workflow_dispatch:
