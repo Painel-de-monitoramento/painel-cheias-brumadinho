@@ -37,22 +37,23 @@ async function api(caminho, corpo, json = true) {
       const R = P.calcular(D, H, E), k = Math.min(4, R.ultimo), pc = R.pCota[k], fo = R.fora[k];
       prob = {ate: P.dm(R.dias[k]), p5: P.pctF(pc[0], fo[0]), p7: P.pctF(pc[1], fo[1]), conj: !E.reserva};
     } catch (e) { prob = null; }
-    return {nivel: D.nivel.atual == null ? 'Indeterminado' : N[D.nivel.atual], causa: D.nivel.causa || '',
+    return {nivelN: D.nivel.atual, nivel: D.nivel.atual == null ? 'Indeterminado' : N[D.nivel.atual], causa: D.nivel.causa || '',
       af: `${f(D.af.h, 2)} m${tt}`, bv: `${f(D.bv.q, 0)} m³/s`, zonas: Object.entries(D.zonas).map(([z, v]) => `${z} ${f(v.P5, 0)} mm`).join(' · '),
       prev: (D.previsao || []).slice(-1).map(x => `${N[x.nivel]} até ${x.d.slice(8, 10)}/${x.d.slice(5, 7)}`)[0] || '', prob,
       quando: new Date().toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})};
   });
+  const ic = r.nivelN == null ? '❔' : r.nivelN === 0 ? '✅' : r.nivelN === 1 ? '⚠️' : '❗';
   const linhas = [
     `*Cheias do Paraopeba em Brumadinho*`,
-    `Situação de ${r.quando}`,
+    `*Situação de ${r.quando}*`,
     ``,
-    `Nível da sede: *${r.nivel}*`,
+    `• *Nível da sede:* ${ic} *${r.nivel}*`,
     r.causa ? `(${r.causa})` : null,
-    `Régua de Alberto Flores: ${r.af}`,
-    `Vazão em Belo Vale: ${r.bv}`,
-    `Chuva de 5 dias: ${r.zonas}`,
-    r.prev ? `Regra de chuva prevista: ${r.prev}` : null,
-    r.prob ? (r.prob.p5 === r.prob.p7 ? `Probabilidade de enchente até ${r.prob.ate}: ${r.prob.p5}` : `Probabilidade até ${r.prob.ate}: régua ≥ 5 m ${r.prob.p5}; ≥ 7 m ${r.prob.p7}`) : null,
+    `• *Régua de Alberto Flores:* ${r.af}`,
+    `• *Vazão em Belo Vale:* ${r.bv}`,
+    `• *Chuva de 5 dias:* ${r.zonas}`,
+    r.prev ? `• *Regra de chuva prevista:* ${r.prev}` : null,
+    r.prob ? (r.prob.p5 === r.prob.p7 ? `• *Probabilidade de enchente até ${r.prob.ate}:* ${r.prob.p5}` : `• *Probabilidade de enchente até ${r.prob.ate}:* régua ≥ 5 m ${r.prob.p5}; ≥ 7 m ${r.prob.p7}`) : null,
     ``,
     `Relatório completo em anexo. Painel ao vivo: ${SITE}`,
   ].filter(x => x !== null);
