@@ -1,10 +1,11 @@
 // Alerta por WhatsApp: abre o painel publicado, monta o resumo da situação, gera o PDF do relatório
 // e envia para os números de WA_DESTINOS pela API em Nuvem do WhatsApp (Meta).
-// Variáveis: WA_TOKEN (segredo), WA_PHONE_ID, WA_DESTINOS (segredo, números com DDI separados por vírgula), SITE.
+// Variáveis: WA_TOKEN (segredo), WA_PHONE_ID, WA_DESTINOS (segredo, números com DDI separados por vírgula), SITE,
+// WA_TEMPLATE (opcional: modelo aprovado na Meta, permite envio fora da janela de 24 h) e WA_LANG (padrão pt_BR).
 const {chromium} = require('playwright');
 const fs = require('fs');
 const SITE = process.env.SITE || 'https://painel-de-monitoramento.github.io/painel-cheias-brumadinho/';
-const {WA_TOKEN, WA_PHONE_ID, WA_DESTINOS} = process.env;
+const {WA_TOKEN, WA_PHONE_ID, WA_DESTINOS, WA_TEMPLATE} = process.env, WA_LANG = process.env.WA_LANG || 'pt_BR';
 const API = `https://graph.facebook.com/v21.0/${WA_PHONE_ID}`;
 
 async function api(caminho, corpo, json = true) {
@@ -73,12 +74,23 @@ async function api(caminho, corpo, json = true) {
   fd.append('file', new Blob([fs.readFileSync(arq)], {type: 'application/pdf'}), nome);
   const media = await api('media', fd, false);
 
+  // modelo aprovado: cabeçalho com o PDF e as mesmas informações da mensagem em 7 variáveis (sem quebras de linha)
+  const v = x => String(x || 'sem dado').replace(/\s+/g, ' ').trim();
+  const pr = r.prob ? `até ${r.prob.ate}, ` + (r.prob.p5 === r.prob.p7 ? r.prob.p5 : `régua ≥ 5 m ${r.prob.p5}; ≥ 7 m ${r.prob.p7}`) : 'sem dado';
+  const vars = [r.quando, `${ic} *${r.nivel}*` + (r.causa ? ` (${r.causa})` : ''), r.af, r.bv, r.zonas, r.prev || 'sem previsão', pr].map(v);
+  const modelo = n => ({messaging_product: 'whatsapp', to: n, type: 'template', template: {name: WA_TEMPLATE, language: {code: WA_LANG}, components: [
+    {type: 'header', parameters: [{type: 'document', document: {id: media.id, filename: nome}}]},
+    {type: 'body', parameters: vars.map(text => ({type: 'text', text}))}]}});
+
   let falhas = 0;
   for (const n of destinos) {
     const fim = n.slice(-4);
     try {
-      await api('messages', {messaging_product: 'whatsapp', to: n, type: 'text', text: {body: texto, preview_url: false}});
-      await api('messages', {messaging_product: 'whatsapp', to: n, type: 'document', document: {id: media.id, filename: nome}});
+      if (WA_TEMPLATE) await api('messages', modelo(n));
+      else {
+        await api('messages', {messaging_product: 'whatsapp', to: n, type: 'text', text: {body: texto, preview_url: false}});
+        await api('messages', {messaging_product: 'whatsapp', to: n, type: 'document', document: {id: media.id, filename: nome}});
+      }
       console.log(`Enviado para final ${fim}`);
     } catch (e) {
       falhas++;
