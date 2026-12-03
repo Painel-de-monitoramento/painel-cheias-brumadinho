@@ -28,6 +28,25 @@
     } catch (e) { console.error(e); return null; }
   }
 
+  // Mapa das zonas de contribuição: o mesmo SVG do painel (#map), com estilos embutidos, convertido localmente para JPEG
+  async function mapaZonas() {
+    const sv = document.getElementById('map');
+    if (!sv || !sv.childElementCount || !sv.viewBox || !sv.viewBox.baseVal) return null;
+    try {
+      const b = sv.viewBox.baseVal, ex = 150, vb = {x: b.x - ex, y: b.y, width: b.width + ex, height: b.height}, w = 1400, h = Math.round(w * vb.height / vb.width), ns = 'http://www.w3.org/2000/svg';
+      // margem extra à esquerda para o rótulo da sede, que no painel ultrapassa o quadro
+      const cl = sv.cloneNode(true); cl.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`); cl.setAttribute('xmlns', ns); cl.setAttribute('width', w); cl.setAttribute('height', h); cl.removeAttribute('class');
+      cl.querySelectorAll('title').forEach(e => e.remove());
+      const st = document.createElementNS(ns, 'style'), fo = 'Helvetica,Arial,sans-serif';
+      st.textContent = `.zl{font:700 18px ${fo};fill:#111}.zv{font:600 14px ${fo};fill:#111}.ml{font:600 13px ${fo};fill:#111;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}.zs{font:500 11px ${fo};fill:#333;paint-order:stroke;stroke:#fff;stroke-width:3px}`;
+      cl.insertBefore(st, cl.firstChild);
+      const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl)); await im.decode();
+      const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      return {src: cv.toDataURL('image/jpeg', 0.92), ar: h / w};
+    } catch (e) { console.error(e); return null; }
+  }
+
   // Probabilidade de enchente: mesmo cálculo da aba "Probabilidade de enchente" (probabilidade.js)
   async function probabilidade(doc, d, y, o) {
     const {TS, M, CW, titulo, espaco, rgb, t} = o, P = window.Probabilidade;
@@ -135,6 +154,29 @@
         5: {cellWidth: 13}, 6: {cellWidth: 15}, 7: {cellWidth: 17}, 8: {cellWidth: 26}, 9: {cellWidth: 25}}, ...pinta(9)});
     y = doc.lastAutoTable.finalY + 2; doc.setFontSize(7.4); doc.setTextColor(90);
     doc.text(t(`Limites na ordem Atenção / Alerta / Alerta máximo / Emergência${d.solo.umido ? `, reduzidos em ${d.ajuste_umido} mm por solo úmido` : ''}.`), M, y + 2.5); doc.setTextColor(30); y += 8;
+
+    // mapa das zonas de contribuição
+    const mz = await mapaZonas();
+    if (mz) {
+      let mw = CW, mh = CW * mz.ar; if (mh > 118) { mh = 118; mw = mh / mz.ar; }
+      y = espaco(y, mh + 24); y = titulo('Mapa das zonas de contribuição', y) + 1;
+      const mx = M + (CW - mw) / 2; doc.addImage(mz.src, 'JPEG', mx, y, mw, mh, undefined, 'FAST');
+      doc.setDrawColor(190, 198, 204); doc.setLineWidth(0.2); doc.rect(mx, y, mw, mh); y += mh + 4;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.6); doc.setTextColor(30); doc.setDrawColor(17, 17, 17);
+      let lx = M; const item = (desenha, s) => { desenha(lx, y); doc.text(t(s), lx + 4.6, y + 2.6); lx += doc.getTextWidth(t(s)) + 9; };
+      N.forEach((nm, i) => item((x, yy) => { doc.setFillColor(...rgb(HEX[i])); doc.rect(x, yy, 3.4, 3.4, 'F'); }, nm));
+      y += 5.2; lx = M;
+      item((x, yy) => { doc.setFillColor(17, 17, 17); doc.rect(x + 0.3, yy + 0.3, 2.8, 2.8, 'F'); }, 'Sede');
+      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.rect(x + 1, yy - 0.3, 1.4, 4, 'FD'); }, 'Régua (Alberto Flores)');
+      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.lines([[1.7, 1.7], [-1.7, 1.7], [-1.7, -1.7]], x + 1.7, yy, [1, 1], 'FD', true); }, 'Medição de vazão (Belo Vale)');
+      y += 5.2; lx = M;
+      item((x, yy) => { doc.setFillColor(46, 125, 79); doc.setDrawColor(20, 83, 45); doc.circle(x + 1.7, yy + 1.7, 1.4, 'FD'); }, 'Pluviômetro em uso, transmitindo');
+      item((x, yy) => { doc.setFillColor(255, 255, 255); doc.setDrawColor(138, 153, 163); doc.circle(x + 1.7, yy + 1.7, 1.4, 'FD'); }, 'Pluviômetro sem transmissão recente');
+      doc.setDrawColor(17, 17, 17); y += 8.5;
+      doc.setFontSize(7.4); doc.setTextColor(90);
+      const nt = doc.splitTextToSize(t('Cor de cada zona conforme o nível indicado pela chuva acumulada em 5 dias. Constam somente as estações usadas no cálculo: a régua de Alberto Flores, a medição de vazão de Belo Vale e os pluviômetros que entram na chuva de cada zona.'), CW);
+      doc.text(nt, M, y, {align: 'justify', maxWidth: CW}); doc.setTextColor(30); y += nt.length * 3.2 + 5;
+    }
     y = espaco(y, 30); y = titulo('Previsão pela regra de chuva (chuva observada somada à prevista, 5 dias)', y);
     if (d.previsao && d.previsao.length) doc.autoTable({...TS, startY: y, head: [['Dia', 'Z1 (mm)', 'Z2 (mm)', 'Z3 (mm)', 'Observação', 'Nível']],
       body: d.previsao.map(p => [C.ddm(p.d), f(p.P5.Z1), f(p.P5.Z2), f(p.P5.Z3), p.parcial ? 'previsão parcial' : '-', N[p.nivel]].map(t)),
