@@ -44,14 +44,14 @@ jobs:
               echo "::warning::falha ao acionar a coleta; nova tentativa no próximo ciclo"
             fi
             # alerta a cada 2 horas, nas horas pares de Brasília (0h, 2h, ... 22h), pontual:
-            # o envio é acionado 110 s antes da hora cheia (tempo de gerar o relatório e entregar), para chegar na hora.
+            # o envio é acionado 7 min antes da hora cheia; o alerta gera o relatório e espera a hora exata para enviar.
             mh=$(( 10#$(TZ=America/Sao_Paulo date +%M) * 60 + 10#$(TZ=America/Sao_Paulo date +%S) ))
             hn=$(( (10#$(TZ=America/Sao_Paulo date +%H) + 1) % 24 ))
             falta=$(( 3600 - mh )); [ $((hn % 2)) -eq 0 ] || falta=$(( falta + 3600 ))
-            if [ $(( falta - 110 )) -le 930 ]; then
+            if [ $(( falta - 420 )) -le 930 ]; then
               hora=$(( $(date +%s) + falta ))
               alvo=$(TZ=America/Sao_Paulo date -d "@$hora" '+%d/%m, %H:%M')
-              [ $(( falta - 110 )) -gt 0 ] && sleep $(( falta - 110 ))
+              [ $(( falta - 420 )) -gt 0 ] && sleep $(( falta - 420 ))
               alerta "$hora" "$alvo"
             elif [ $(( 10#$(TZ=America/Sao_Paulo date +%H) % 2 )) -eq 0 ]; then
               alerta $(( $(date +%s) - mh )) ""   # recuperação: hora par sem envio bem-sucedido (falha ou relógio reiniciando na virada)
