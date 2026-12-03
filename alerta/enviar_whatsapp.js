@@ -1,11 +1,12 @@
-// Alerta por WhatsApp: abre o painel publicado, monta o resumo da situação, gera o PDF do relatório
-// e envia para os números de WA_DESTINOS pela API em Nuvem do WhatsApp (Meta).
+// Alerta de cheias: abre o painel publicado, monta o resumo da situação, gera o PDF do relatório e envia
+// pelo Telegram (canal TG_DESTINO, gratuito) e, como reforço, pela API em Nuvem do WhatsApp (WA_DESTINOS).
+// Telegram: TG_TOKEN (segredo, chave do robô) e TG_DESTINO (variável, @canal ou id; vários separados por vírgula).
 // Variáveis: WA_TOKEN (segredo), WA_PHONE_ID, WA_DESTINOS (segredo, números com DDI separados por vírgula), SITE,
 // WA_TEMPLATE (opcional: modelo aprovado na Meta, permite envio fora da janela de 24 h) e WA_LANG (padrão pt_BR).
 const {chromium} = require('playwright');
 const fs = require('fs');
 const SITE = process.env.SITE || 'https://painel-de-monitoramento.github.io/painel-cheias-brumadinho/';
-const {WA_TOKEN, WA_PHONE_ID, WA_DESTINOS, WA_TEMPLATE} = process.env, WA_LANG = process.env.WA_LANG || 'pt_BR';
+const {WA_TOKEN, WA_PHONE_ID, WA_DESTINOS, WA_TEMPLATE, TG_TOKEN, TG_DESTINO} = process.env, WA_LANG = process.env.WA_LANG || 'pt_BR';
 const API = `https://graph.facebook.com/v21.0/${WA_PHONE_ID}`;
 
 async function api(caminho, corpo, json = true) {
@@ -16,7 +17,6 @@ async function api(caminho, corpo, json = true) {
 }
 
 (async () => {
-  if (!process.env.DRY && (!WA_TOKEN || !WA_PHONE_ID || !WA_DESTINOS)) throw new Error('Faltam WA_TOKEN, WA_PHONE_ID ou WA_DESTINOS');
   const destinos = (WA_DESTINOS || '').split(',').map(s => s.replace(/\D/g, '')).filter(Boolean);
   const px = process.env.HTTPS_PROXY || process.env.https_proxy;
   const b = await chromium.launch(px ? {proxy: {server: px}, args: ['--ignore-certificate-errors']} : {});
@@ -69,35 +69,62 @@ async function api(caminho, corpo, json = true) {
   await d.saveAs(arq); await b.close();
   console.log('PDF', nome, fs.statSync(arq).size, 'bytes');
   if (process.env.DRY) return;
+  let ok = 0, tentativas = 0, tgOk = 0;
 
-  const fd = new FormData();
-  fd.append('messaging_product', 'whatsapp'); fd.append('type', 'application/pdf');
-  fd.append('file', new Blob([fs.readFileSync(arq)], {type: 'application/pdf'}), nome);
-  const media = await api('media', fd, false);
-
-  // modelo aprovado: cabeçalho com o PDF e as mesmas informações da mensagem em 7 variáveis (sem quebras de linha)
-  const v = x => String(x || 'sem dado').replace(/\s+/g, ' ').trim();
-  const pr = r.prob ? `até ${r.prob.ate}, ` + (r.prob.p5 === r.prob.p7 ? r.prob.p5 : `régua ≥ 5 m ${r.prob.p5}; ≥ 7 m ${r.prob.p7}`) : 'sem dado';
-  const vars = [r.quando, `${ic} *${r.nivel}*` + (r.causa ? ` (${r.causa})` : ''), r.af, r.bv, r.zonas, r.prev || 'sem previsão', pr].map(v);
-  const modelo = n => ({messaging_product: 'whatsapp', to: n, type: 'template', template: {name: WA_TEMPLATE, language: {code: WA_LANG}, components: [
-    {type: 'header', parameters: [{type: 'document', document: {id: media.id, filename: nome}}]},
-    {type: 'body', parameters: vars.map(text => ({type: 'text', text}))}]}});
-
-  let falhas = 0;
-  for (const n of destinos) {
-    const fim = n.slice(-4);
-    try {
-      if (WA_TEMPLATE) await api('messages', modelo(n));
-      else {
-        await api('messages', {messaging_product: 'whatsapp', to: n, type: 'text', text: {body: texto, preview_url: false}});
-        await api('messages', {messaging_product: 'whatsapp', to: n, type: 'document', document: {id: media.id, filename: nome}});
-      }
-      console.log(`Enviado para final ${fim}`);
-    } catch (e) {
-      falhas++;
-      console.log(`::warning::Falha no envio para final ${fim}: ${e.message}`);
-      if (/131047|re-engagement|24 hours/i.test(e.message)) console.log('::notice::Fora da janela de 24 h: a pessoa precisa mandar uma mensagem para o número do robô antes de receber texto e PDF.');
+  // Telegram (gratuito): uma mensagem com o PDF e o resumo na legenda, publicada no canal TG_DESTINO
+  if (TG_TOKEN && TG_DESTINO) {
+    for (const chat of TG_DESTINO.split(',').map(x => x.trim()).filter(Boolean)) {
+      tentativas++;
+      try {
+        const html = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+        const fd = new FormData();
+        fd.append('chat_id', chat); fd.append('caption', html); fd.append('parse_mode', 'HTML');
+        fd.append('document', new Blob([fs.readFileSync(arq)], {type: 'application/pdf'}), nome);
+        const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendDocument`, {method: 'POST', body: fd});
+        const t = await r.json().catch(() => ({}));
+        if (!t.ok) throw new Error(`${r.status} ${t.description || ''}`);
+        ok++; tgOk++; console.log(`Telegram: publicado em ${chat}`);
+      } catch (e) { console.log(`::warning::Falha no Telegram (${chat}): ${e.message}`); }
     }
   }
-  if (falhas === destinos.length) process.exit(1);
+
+  // WhatsApp (reforço): só entrega para quem falou com o robô nas últimas 24 h, salvo com modelo aprovado
+  if (WA_TOKEN && WA_PHONE_ID && destinos.length) {
+    let media = null;
+    try {
+      const fd = new FormData();
+      fd.append('messaging_product', 'whatsapp'); fd.append('type', 'application/pdf');
+      fd.append('file', new Blob([fs.readFileSync(arq)], {type: 'application/pdf'}), nome);
+      media = await api('media', fd, false);
+    } catch (e) { console.log(`::warning::WhatsApp: falha ao enviar o PDF: ${e.message}`); }
+
+    // modelo aprovado: cabeçalho com o PDF e as mesmas informações da mensagem em 7 variáveis (sem quebras de linha)
+    const v = x => String(x || 'sem dado').replace(/\s+/g, ' ').trim();
+    const pr = r.prob ? `até ${r.prob.ate}, ` + (r.prob.p5 === r.prob.p7 ? r.prob.p5 : `régua ≥ 5 m ${r.prob.p5}; ≥ 7 m ${r.prob.p7}`) : 'sem dado';
+    const vars = [r.quando, `${ic} *${r.nivel}*` + (r.causa ? ` (${r.causa})` : ''), r.af, r.bv, r.zonas, r.prev || 'sem previsão', pr].map(v);
+    const modelo = n => ({messaging_product: 'whatsapp', to: n, type: 'template', template: {name: WA_TEMPLATE, language: {code: WA_LANG}, components: [
+      {type: 'header', parameters: [{type: 'document', document: {id: media.id, filename: nome}}]},
+      {type: 'body', parameters: vars.map(text => ({type: 'text', text}))}]}});
+
+    for (const n of destinos) {
+      const fim = n.slice(-4);
+      tentativas++;
+      try {
+        if (WA_TEMPLATE && media) await api('messages', modelo(n));
+        else {
+          await api('messages', {messaging_product: 'whatsapp', to: n, type: 'text', text: {body: texto, preview_url: false}});
+          if (media) await api('messages', {messaging_product: 'whatsapp', to: n, type: 'document', document: {id: media.id, filename: nome}});
+        }
+        ok++; console.log(`WhatsApp: enviado para final ${fim}`);
+      } catch (e) {
+        console.log(`::warning::WhatsApp: falha no envio para final ${fim}: ${e.message}`);
+        if (/131047|re-engagement|24 hours/i.test(e.message)) console.log('::notice::WhatsApp fora da janela de 24 h: a pessoa precisa mandar uma mensagem para o número do robô.');
+      }
+    }
+  }
+
+  if (!tentativas) throw new Error('Nenhum canal configurado (TG_TOKEN/TG_DESTINO ou WA_TOKEN/WA_DESTINOS)');
+  // falha só se o Telegram (canal principal) falhou, ou se nenhum envio deu certo
+  const tgFalhou = TG_TOKEN && TG_DESTINO && !tgOk;
+  if (!ok || tgFalhou) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });
