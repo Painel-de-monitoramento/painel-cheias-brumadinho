@@ -1,1 +1,1 @@
-{"ultima_tentativa": "2026-12-05T11:14:13", "resultado": "degradado", "codigo": 2, "ultima_coleta_valida": "2026-12-05T11:08", "ultima_coleta_completa": "2026-12-05T10:55:32", "falhas_consecutivas": 1, "mensagem": "snapshot gravado, mas a régua ou Belo Vale não foram baixados", "run_id": "47528794596"}
+{"ultima_tentativa": "2026-12-05T11:25:18", "resultado": "ok", "codigo": 0, "ultima_coleta_valida": "2026-12-05T11:23", "ultima_coleta_completa": "2026-12-05T11:25:18", "falhas_consecutivas": 0, "mensagem": "coleta completa", "run_id": "47530233726"}
