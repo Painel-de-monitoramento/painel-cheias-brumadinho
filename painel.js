@@ -35,7 +35,6 @@ function tempos(d) {
   it.push(`Régua medida às ${hm(d.af.h_t || d.af.t)} ${idh(idade(d.af.h_t || d.af.t))}`);
   it.push(`Vazão de Belo Vale medida às ${hm(d.bv.q_t || d.bv.t)} ${idh(idade(d.bv.q_t || d.bv.t))}`);
   const fa = d.zonas.Z1.fim_acumulado; if (fa) it.push(`Chuva acumulada até ${hm(fa)}`);
-  it.push(`Snapshot gerado ${dtf(d.geracao_snapshot || d.coleta)}${d.id_snapshot ? ' (' + d.id_snapshot.slice(0, 8) + ')' : ''}`);
   if (PUB) it.push(PUB.confirmada ? `Publicação confirmada ${dtf(new Date(PUB.publicado).toLocaleString('sv', {timeZone: 'America/Sao_Paulo'}))}` : `Publicação não confirmada (${PUB.motivo})`);
   if (OP) it.push(`Última tentativa de coleta ${dtf(OP.ultima_tentativa)}: ${OP.resultado === 'ok' ? 'completa' : OP.resultado === 'degradado' ? 'parcial' : 'falhou'}`);
   if (d.verificado) it.push(`Verificado neste navegador às ${hm(d.verificado)}`);
